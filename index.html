@@ -1,0 +1,641 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>C++ × Python · 语法异同对照实验室</title>
+<style>
+  :root {
+    --bg: #0a0c12;
+    --bg-soft: #11141d;
+    --panel: #151926;
+    --panel-2: #1a1f30;
+    --line: #262c40;
+    --line-soft: #1e2334;
+    --text: #e8ebf4;
+    --text-dim: #8b93a8;
+    --text-faint: #5a6175;
+    --cpp: #6aa9ff;
+    --cpp-deep: #2b6cb8;
+    --py: #ffd43b;
+    --py-deep: #b8912e;
+    --accent: #7c6aff;
+    --good: #3ecf8e;
+    --bad: #ff6b7a;
+    --mono: "Cascadia Code", "JetBrains Mono", Consolas, "Courier New", monospace;
+    --sans: "PingFang SC", "Microsoft YaHei", "Segoe UI", system-ui, sans-serif;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    line-height: 1.6;
+    overflow-x: hidden;
+  }
+  /* ---------- 背景网格与光晕 ---------- */
+  body::before {
+    content: "";
+    position: fixed; inset: 0;
+    background-image:
+      linear-gradient(var(--line-soft) 1px, transparent 1px),
+      linear-gradient(90deg, var(--line-soft) 1px, transparent 1px);
+    background-size: 44px 44px;
+    mask-image: radial-gradient(ellipse 90% 60% at 50% 0%, black 30%, transparent 75%);
+    pointer-events: none; z-index: 0;
+  }
+  .glow {
+    position: fixed; border-radius: 50%;
+    filter: blur(110px); opacity: .16; pointer-events: none; z-index: 0;
+  }
+  .glow.cpp { width: 480px; height: 480px; background: var(--cpp); top: -160px; left: -120px; }
+  .glow.py  { width: 480px; height: 480px; background: var(--py);  top: -160px; right: -120px; }
+
+  main { position: relative; z-index: 1; max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+
+  /* ---------- Hero ---------- */
+  header { padding: 84px 0 40px; text-align: center; }
+  .badge {
+    display: inline-flex; align-items: center; gap: 8px;
+    font-family: var(--mono); font-size: 12px; letter-spacing: 2px;
+    color: var(--text-dim);
+    border: 1px solid var(--line); border-radius: 999px;
+    padding: 6px 16px; margin-bottom: 28px;
+    background: rgba(255,255,255,.02);
+  }
+  .badge .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--good); box-shadow: 0 0 10px var(--good); animation: breathe 2.4s ease-in-out infinite; }
+  @keyframes breathe { 0%,100%{opacity:1} 50%{opacity:.35} }
+  h1 {
+    font-size: clamp(34px, 5.5vw, 58px);
+    font-weight: 800; letter-spacing: -1px; line-height: 1.15;
+  }
+  h1 .c { color: var(--cpp); } h1 .p { color: var(--py); }
+  h1 .x { color: var(--text-faint); font-weight: 300; margin: 0 6px; }
+  .sub { margin-top: 16px; color: var(--text-dim); font-size: 16px; max-width: 560px; margin-left: auto; margin-right: auto; }
+  .hero-cta { margin-top: 36px; display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; }
+  .btn {
+    font-family: var(--sans); font-size: 14px; font-weight: 600;
+    padding: 12px 26px; border-radius: 10px; cursor: pointer;
+    border: 1px solid var(--line); background: var(--panel);
+    color: var(--text); text-decoration: none;
+    transition: transform .15s ease, border-color .15s ease, background .15s ease;
+  }
+  .btn:hover { transform: translateY(-2px); border-color: var(--accent); }
+  .btn.primary { background: linear-gradient(135deg, var(--cpp-deep), var(--accent)); border: none; }
+  .btn.primary:hover { filter: brightness(1.12); }
+
+  /* ---------- 章节标题 ---------- */
+  section { padding: 48px 0; }
+  .sec-head { display: flex; align-items: baseline; gap: 14px; margin-bottom: 8px; }
+  .sec-head .num { font-family: var(--mono); color: var(--accent); font-size: 13px; }
+  .sec-head h2 { font-size: 26px; font-weight: 700; letter-spacing: -.5px; }
+  .sec-desc { color: var(--text-dim); font-size: 14px; margin-bottom: 28px; max-width: 640px; }
+
+  /* ---------- 图例 ---------- */
+  .legend { display: flex; gap: 20px; margin-bottom: 24px; flex-wrap: wrap; }
+  .legend .chip {
+    display: inline-flex; align-items: center; gap: 8px;
+    font-family: var(--mono); font-size: 13px; color: var(--text-dim);
+  }
+  .legend .sw { width: 14px; height: 14px; border-radius: 4px; }
+
+  /* ---------- 对比卡片 ---------- */
+  .duo {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 18px;
+    margin-bottom: 22px;
+  }
+  @media (max-width: 760px) { .duo { grid-template-columns: 1fr; } }
+  .duo-title {
+    grid-column: 1 / -1;
+    display: flex; align-items: center; gap: 10px;
+    font-size: 17px; font-weight: 700; padding: 4px 2px 0;
+  }
+  .duo-title .idx {
+    font-family: var(--mono); font-size: 12px; color: var(--text-faint);
+    border: 1px solid var(--line); border-radius: 6px; padding: 2px 8px;
+  }
+  .duo-title .note { margin-left: auto; font-size: 13px; font-weight: 400; color: var(--text-dim); }
+  .code-card {
+    background: var(--panel); border: 1px solid var(--line);
+    border-radius: 14px; overflow: hidden;
+    transition: border-color .2s ease, transform .2s ease;
+  }
+  .code-card:hover { transform: translateY(-3px); }
+  .code-card.cpp:hover { border-color: var(--cpp-deep); }
+  .code-card.py:hover  { border-color: var(--py-deep); }
+  .cc-bar {
+    display: flex; align-items: center; gap: 8px;
+    padding: 10px 14px; border-bottom: 1px solid var(--line-soft);
+    background: var(--panel-2);
+  }
+  .cc-bar .lang { font-family: var(--mono); font-size: 13px; font-weight: 700; }
+  .code-card.cpp .lang { color: var(--cpp); }
+  .code-card.py  .lang { color: var(--py); }
+  .cc-bar .fname { font-family: var(--mono); font-size: 12px; color: var(--text-faint); }
+  .cc-bar .copy {
+    margin-left: auto; font-size: 12px; font-family: var(--mono);
+    color: var(--text-faint); background: none; border: 1px solid var(--line);
+    border-radius: 6px; padding: 3px 10px; cursor: pointer; transition: all .15s;
+  }
+  .cc-bar .copy:hover { color: var(--text); border-color: var(--text-faint); }
+  pre {
+    padding: 16px 18px; overflow-x: auto;
+    font-family: var(--mono); font-size: 13.5px; line-height: 1.7;
+  }
+  .code-card.cpp pre { border-left: 2px solid var(--cpp-deep); }
+  .code-card.py  pre { border-left: 2px solid var(--py-deep); }
+  .k { color: #c792ea; }           /* 关键字 */
+  .t { color: #82aaff; }           /* 类型 */
+  .s { color: #c3e88d; }           /* 字符串 */
+  .n { color: #f78c6c; }           /* 数字 */
+  .c { color: #636d83; font-style: italic; }  /* 注释 */
+  .f { color: #ffcb6b; }           /* 函数名 */
+  .pts { list-style: none; padding: 12px 18px 16px; border-top: 1px solid var(--line-soft); }
+  .pts li {
+    font-size: 13px; color: var(--text-dim); padding-left: 20px; position: relative; margin: 5px 0;
+  }
+  .pts li::before { content: "▸"; position: absolute; left: 2px; color: var(--accent); }
+  .code-card.cpp .pts li::before { color: var(--cpp); }
+  .code-card.py  .pts li::before { color: var(--py); }
+
+  /* ---------- 相同点 ---------- */
+  .same-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+  .same-card {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
+    padding: 18px 20px;
+  }
+  .same-card h3 { font-size: 15px; margin-bottom: 6px; display: flex; align-items: center; gap: 8px; }
+  .same-card h3 .ok { color: var(--good); font-family: var(--mono); }
+  .same-card p { font-size: 13px; color: var(--text-dim); }
+
+  /* ---------- 速查表 ---------- */
+  .quick-table { width: 100%; border-collapse: collapse; font-size: 13.5px; background: var(--panel); border-radius: 14px; overflow: hidden; border: 1px solid var(--line); }
+  .quick-table th, .quick-table td { padding: 12px 16px; text-align: left; border-bottom: 1px solid var(--line-soft); }
+  .quick-table th { background: var(--panel-2); font-size: 12px; letter-spacing: 1px; color: var(--text-dim); text-transform: uppercase; font-family: var(--mono); }
+  .quick-table th.h-cpp { color: var(--cpp); } .quick-table th.h-py { color: var(--py); }
+  .quick-table td.m { font-family: var(--mono); font-size: 13px; }
+  .quick-table tr:last-child td { border-bottom: none; }
+  .quick-table tr:hover td { background: rgba(255,255,255,.02); }
+  .table-wrap { overflow-x: auto; border-radius: 14px; }
+
+  /* ---------- 测验 ---------- */
+  .quiz-shell { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 28px; position: relative; overflow: hidden; }
+  .quiz-shell::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 2px; background: linear-gradient(90deg, var(--cpp), var(--accent), var(--py)); }
+  .quiz-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; flex-wrap: wrap; gap: 10px; }
+  .quiz-progress { font-family: var(--mono); font-size: 13px; color: var(--text-dim); }
+  .quiz-score { font-family: var(--mono); font-size: 13px; color: var(--good); }
+  .pbar { height: 4px; background: var(--line-soft); border-radius: 99px; margin-bottom: 24px; overflow: hidden; }
+  .pbar i { display: block; height: 100%; background: linear-gradient(90deg, var(--cpp), var(--py)); border-radius: 99px; transition: width .4s ease; }
+  .q-code {
+    font-family: var(--mono); font-size: 14px; line-height: 1.7;
+    background: var(--bg-soft); border: 1px solid var(--line-soft); border-radius: 10px;
+    padding: 18px 20px; margin-bottom: 20px; overflow-x: auto; white-space: pre;
+  }
+  .q-question { font-size: 16px; font-weight: 600; margin-bottom: 16px; }
+  .q-opts { display: grid; gap: 10px; }
+  .q-opt {
+    text-align: left; font-family: var(--sans); font-size: 14px;
+    background: var(--bg-soft); border: 1px solid var(--line); border-radius: 10px;
+    padding: 13px 16px; cursor: pointer; color: var(--text);
+    transition: border-color .15s, background .15s, transform .15s;
+    display: flex; align-items: center; gap: 12px;
+  }
+  .q-opt .key { font-family: var(--mono); font-size: 12px; color: var(--text-faint); border: 1px solid var(--line); border-radius: 6px; padding: 1px 7px; flex-shrink: 0; }
+  .q-opt:hover:not(:disabled) { border-color: var(--accent); transform: translateX(4px); }
+  .q-opt.correct { border-color: var(--good); background: rgba(62,207,142,.08); }
+  .q-opt.wrong { border-color: var(--bad); background: rgba(255,107,122,.08); }
+  .q-opt:disabled { cursor: default; opacity: .85; }
+  .q-explain {
+    margin-top: 16px; font-size: 13.5px; color: var(--text-dim);
+    border-left: 2px solid var(--accent); padding: 4px 0 4px 14px;
+    animation: fadein .3s ease;
+  }
+  @keyframes fadein { from { opacity: 0; transform: translateY(4px);} to { opacity: 1; transform: none;} }
+  .q-actions { margin-top: 20px; display: flex; justify-content: flex-end; gap: 12px; }
+  .quiz-done { text-align: center; padding: 30px 0; }
+  .quiz-done .big { font-size: 52px; font-weight: 800; font-family: var(--mono); }
+  .quiz-done .verdict { margin: 10px 0 24px; color: var(--text-dim); font-size: 15px; }
+
+  footer { text-align: center; padding: 40px 0 56px; color: var(--text-faint); font-size: 12px; font-family: var(--mono); }
+  .topnav {
+    position: sticky; top: 0; z-index: 10;
+    backdrop-filter: blur(14px); background: rgba(10,12,18,.75);
+    border-bottom: 1px solid var(--line-soft);
+  }
+  .topnav .inner { max-width: 1120px; margin: 0 auto; padding: 0 24px; display: flex; align-items: center; gap: 24px; height: 52px; }
+  .topnav .logo { font-family: var(--mono); font-weight: 700; font-size: 14px; }
+  .topnav .logo .c { color: var(--cpp); } .topnav .logo .p { color: var(--py); }
+  .topnav a { color: var(--text-dim); text-decoration: none; font-size: 13px; transition: color .15s; }
+  .topnav a:hover { color: var(--text); }
+</style>
+</head>
+<body>
+<div class="glow cpp"></div>
+<div class="glow py"></div>
+
+<nav class="topnav">
+  <div class="inner">
+    <span class="logo"><span class="c">C++</span> × <span class="p">Py</span> 对照实验室</span>
+    <a href="#duel">代码对照</a>
+    <a href="#same">相同点</a>
+    <a href="#table">速查表</a>
+    <a href="#quiz">小测验</a>
+  </div>
+</nav>
+
+<main>
+  <header>
+    <span class="badge"><span class="dot"></span>SYNTAX DUEL · 学习辅助页</span>
+    <h1><span class="c">C++</span><span class="x">×</span><span class="p">Python</span><br>语法规则异同对照</h1>
+    <p class="sub">同一件事，两种语言各怎么写？逐个主题并排对比，读完再来 10 道小测验检验掌握程度。</p>
+    <div class="hero-cta">
+      <a class="btn primary" href="#duel">开始逐条对比 ↓</a>
+      <a class="btn" href="#quiz">直接跳去测验</a>
+    </div>
+  </header>
+
+  <section id="duel">
+    <div class="sec-head"><span class="num">01</span><h2>语法对照 · 八大主题</h2></div>
+    <p class="sec-desc">每个主题左右并排：左边是 C++ 的写法，右边是 Python 的写法，卡片底部是关键差异点。</p>
+    <div class="legend">
+      <span class="chip"><span class="sw" style="background:var(--cpp)"></span>C++ — 静态类型 / 编译型</span>
+      <span class="chip"><span class="sw" style="background:var(--py)"></span>Python — 动态类型 / 解释型</span>
+    </div>
+    <div id="duo-list"></div>
+  </section>
+
+  <section id="same">
+    <div class="sec-head"><span class="num">02</span><h2>它们其实很像的地方</h2></div>
+    <p class="sec-desc">别只盯着差异——两种语言在这些方面规则几乎一致，迁移时可以放心套用。</p>
+    <div class="same-grid">
+      <div class="same-card"><h3><span class="ok">✓</span>运算符</h3><p>算术 + - * / %、比较 == != &lt; &gt;、逻辑 &amp;&amp; || !(Py 中写作 and/or/not)、位运算 &amp; | ^ 的语义完全一致。</p></div>
+      <div class="same-card"><h3><span class="ok">✓</span>控制流骨架</h3><p>if / else、while、for、break、continue 的逻辑含义相同，只是书写形式不同（花括号 vs 冒号缩进）。</p></div>
+      <div class="same-card"><h3><span class="ok">✓</span>函数思想</h3><p>都支持参数传递、返回值、递归；命名规则都推荐小写下划线 snake_case。</p></div>
+      <div class="same-card"><h3><span class="ok">✓</span>面向对象</h3><p>都有类、成员、构造函数、继承、多态的概念，只是语法关键词和默认行为不同。</p></div>
+      <div class="same-card"><h3><span class="ok">✓</span>注释</h3><p>都支持单行与多行注释：C++ 用 // 和 /* */，Python 用 # 和三引号，功能等价。</p></div>
+      <div class="same-card"><h3><span class="ok">✓</span>标准库思想</h3><p>都靠标准库/头文件扩展能力，都要先引入才能使用（#include vs import）。</p></div>
+    </div>
+  </section>
+
+  <section id="table">
+    <div class="sec-head"><span class="num">03</span><h2>一页速查表</h2></div>
+    <p class="sec-desc">考前 / 交作业前快速扫一眼的对照清单。</p>
+    <div class="table-wrap">
+      <table class="quick-table">
+        <tr><th>维度</th><th class="h-cpp">C++</th><th class="h-py">Python</th></tr>
+        <tr><td>类型声明</td><td class="m">必须写：int x = 5;</td><td class="m">不用写：x = 5</td></tr>
+        <tr><td>语句结尾</td><td class="m">必须分号 ;</td><td class="m">换行即结束</td></tr>
+        <tr><td>代码块</td><td class="m">花括号 { }</td><td class="m">冒号 : + 缩进</td></tr>
+        <tr><td>入口函数</td><td class="m">int main() { ... }</td><td class="m">直接从上往下执行</td></tr>
+        <tr><td>输出</td><td class="m">std::cout &lt;&lt; x;</td><td class="m">print(x)</td></tr>
+        <tr><td>输入</td><td class="m">std::cin &gt;&gt; x;</td><td class="m">x = input()（返回字符串）</td></tr>
+        <tr><td>定义函数</td><td class="m">int add(int a, int b) { }</td><td class="m">def add(a, b):</td></tr>
+        <tr><td>for 循环</td><td class="m">for (int i = 0; i &lt; n; i++)</td><td class="m">for i in range(n):</td></tr>
+        <tr><td>动态数组</td><td class="m">std::vector&lt;int&gt; v;</td><td class="m">lst = []（天生动态）</td></tr>
+        <tr><td>字符串</td><td class="m">std::string s = "hi";</td><td class="m">s = "hi"</td></tr>
+        <tr><td>取长度</td><td class="m">v.size() / s.length()</td><td class="m">len(v) / len(s)</td></tr>
+        <tr><td>内存管理</td><td class="m">new / delete 手动管理</td><td class="m">自动垃圾回收</td></tr>
+        <tr><td>强转</td><td class="m">(int)d / static_cast&lt;int&gt;(d)</td><td class="m">int(d)</td></tr>
+        <tr><td>编译方式</td><td class="m">g++ main.cpp -o main → 运行二进制</td><td class="m">python main.py 直接解释执行</td></tr>
+      </table>
+    </div>
+  </section>
+
+  <section id="quiz">
+    <div class="sec-head"><span class="num">04</span><h2>十题小测验</h2></div>
+    <p class="sec-desc">判断代码属于哪种语言、辨认正确写法。每题作答后立即给出解析。</p>
+    <div class="quiz-shell" id="quiz-shell"></div>
+  </section>
+
+  <footer>BUILT FOR SYNTAX LEARNING · 修改内容只需编辑本文件</footer>
+</main>
+
+<script>
+/* ============ 高亮器：极简 tokenizer ============ */
+function esc(s){ return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
+const CPP_KW = /\b(int|float|double|char|bool|void|long|short|const|auto|struct|class|public|private|protected|new|delete|return|if|else|for|while|switch|case|break|continue|true|false|nullptr|static|unsigned|include|using|namespace|std|cout|cin|endl|vector|string|size_t|this|virtual|override|template|typename|sizeof)\b/g;
+const PY_KW  = /\b(def|class|if|elif|else|for|while|in|not|and|or|is|return|import|from|as|break|continue|pass|True|False|None|print|len|range|input|int|float|str|list|dict|self|lambda|try|except|finally|with|yield|global)\b/g;
+function hl(code, lang){
+  let s = esc(code);
+  // 先整体切出注释和字符串，避免关键字被误染
+  const parts = [];
+  if (lang === "cpp") {
+    s.replace(/(\/\/[^\n]*|\/\*[\s\S]*?\*\/)|("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')/g, (m, cm, str, idx) => {
+      parts.push({idx, len: m.length, cm, str}); return m;
+    });
+  } else {
+    s.replace(/(#[^\n]*)|("""[\s\S]*?"""|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')/g, (m, cm, str, idx) => {
+      parts.push({idx, len: m.length, cm, str}); return m;
+    });
+  }
+  let out = "", pos = 0;
+  const kw = lang === "cpp" ? CPP_KW : PY_KW;
+  for (const p of parts) {
+    out += paintKW(s.slice(pos, p.idx), kw);
+    if (p.cm) out += '<span class="c">' + p.cm + "</span>";
+    else if (p.str) out += '<span class="s">' + p.str + "</span>";
+    pos = p.idx + p.len;
+  }
+  out += paintKW(s.slice(pos), kw);
+  out = out.replace(/\b(\d+(?:\.\d+)?)\b/g, '<span class="n">$1</span>');
+  return out;
+}
+function paintKW(seg, kw){
+  return seg.replace(kw, m => '<span class="k">' + m + "</span>");
+}
+
+/* ============ 对比数据 ============ */
+const TOPICS = [
+  {
+    title: "Hello World 与程序入口", note: "C++ 需要入口函数和头文件，Python 直接写",
+    cpp: { file: "main.cpp", code:
+`#include <iostream>   // 引入输入输出库
+
+int main() {
+    std::cout << "Hello, World!" << std::endl;
+    return 0;         // 返回 0 表示正常结束
+}`,
+      pts: ["必须有 main() 作为入口", "语句以分号 ; 结尾", "编译后运行：g++ main.cpp -o main && ./main"] },
+    py: { file: "main.py", code:
+`print("Hello, World!")  # 一行即可`,
+      pts: ["无需入口函数，从上到下直接执行", "无分号，换行即语句结束", "直接运行：python main.py"] }
+  },
+  {
+    title: "变量声明与类型", note: "静态类型 vs 动态类型 —— 最核心的差异",
+    cpp: { file: "types.cpp", code:
+`int age = 20;            // 必须声明类型
+double score = 92.5;
+char grade = 'A';
+bool ok = true;
+const int MAX = 100;     // 常量
+auto name = std::string("Tom");  // auto 让编译器推断`,
+      pts: ["变量类型编译期固定，赋错类型会编译报错", "const 定义不可变常量", "auto 可自动推导，但类型仍固定"] },
+    py: { file: "types.py", code:
+`age = 20                 # 类型自动推断
+score = 92.5
+grade = 'A'
+ok = True                # 注意大写
+MAX = 100                # 约定全大写表示常量
+name = "Tom"
+age = "twenty"           # 甚至可以换成字符串（合法但慎用）`,
+      pts: ["变量无需声明类型，随时可换类型", "常量只是命名约定，语言不强制", "可用注解 age: int = 20 仅作提示"] }
+  },
+  {
+    title: "条件分支", note: "花括号 vs 冒号缩进，else if 写法也不同",
+    cpp: { file: "branch.cpp", code:
+`if (score >= 90) {
+    std::cout << "优";
+} else if (score >= 60) {
+    std::cout << "及格";
+} else {
+    std::cout << "重修";
+}`,
+      pts: ["条件必须加圆括号", "用 { } 划定代码块", "多分支写作 else if"] },
+    py: { file: "branch.py", code:
+`if score >= 90:
+    print("优")
+elif score >= 60:        # Python 写 elif
+    print("及格")
+else:
+    print("重修")`,
+      pts: ["条件不需要圆括号（加了也不报错）", "冒号后必须缩进（官方建议 4 空格）", "多分支写作 elif，缩进就是语法本体"] }
+  },
+  {
+    title: "循环", note: "经典三段式 for vs range 迭代",
+    cpp: { file: "loop.cpp", code:
+`// 计数循环
+for (int i = 0; i < 5; i++) {
+    std::cout << i;
+}
+// while 循环
+int n = 5;
+while (n > 0) { n--; }
+// 范围 for（类似 Python 的遍历）
+for (int x : vec) { std::cout << x; }`,
+      pts: ["三段式：初始化; 条件; 步进", "遍历容器用范围 for (x : v)", "break/continue 用法与 Python 相同"] },
+    py: { file: "loop.py", code:
+`# 计数循环
+for i in range(5):
+    print(i, end="")
+
+# while 循环
+n = 5
+while n > 0:
+    n -= 1
+
+# 直接遍历元素
+for x in lst:
+    print(x)`,
+      pts: ["for 本质是遍历迭代器", "range(5) 生成 0~4，含头不含尾", "支持 for-else 这个 C++ 没有的结构"] }
+  },
+  {
+    title: "函数定义", note: "返回类型写在前 vs def 关键字，参数默认值两者都支持",
+    cpp: { file: "func.cpp", code:
+`int add(int a, int b) {
+    return a + b;
+}
+// 参数默认值
+double pow2(double x, int n = 2) {
+    return n == 0 ? 1 : x * pow2(x, n - 1);
+}
+// 函数需先声明/定义在调用之前`,
+      pts: ["返回类型写在函数名前面", "无返回值用 void", "重载合法：同名函数不同参数"] },
+    py: { file: "func.py", code:
+`def add(a, b):
+    return a + b
+
+def pow2(x, n=2):        # 默认参数
+    if n == 0:
+        return 1
+    return x * pow2(x, n - 1)
+
+result = add(3, 4)       # 函数须先定义再调用`,
+      pts: ["用 def 定义，无需写返回类型", "不写 return 时默认返回 None", "支持关键字实参：add(b=2, a=1)"] }
+  },
+  {
+    title: "集合：数组 / 列表", note: "vector 需要 STL，Python 列表天生动态且可混类型",
+    cpp: { file: "vector.cpp", code:
+`#include <vector>
+std::vector<int> v = {1, 2, 3};
+v.push_back(4);          // 追加
+v.pop_back();            // 删除末尾
+std::cout << v.size();   // 长度
+std::cout << v[0];       // 越界是未定义行为！`,
+      pts: ["元素类型固定，只能存 int", "必须 #include <vector>", "v.at(i) 会做越界检查并抛异常"] },
+    py: { file: "list.py", code:
+`lst = [1, 2, 3]
+lst.append(4)            # 追加
+lst.pop()                # 删除末尾
+print(len(lst))          # 长度
+print(lst[0])
+lst.append("hi")         # 可以混类型
+print(lst[-1])           # 负索引直接取末尾`,
+      pts: ["长度动态可变，元素可混类型", "支持负索引 lst[-1]", "切片 lst[1:3] 是 Python 特色"] }
+  },
+  {
+    title: "字符串", note: "C++ 字符串是对象方法调用，Python 多为内置函数",
+    cpp: { file: "string.cpp", code:
+`#include <string>
+std::string s = "Hello";
+s += " World";           // 拼接
+int len = s.length();    // 长度是成员函数
+if (s.find("World") != std::string::npos) {
+    // 子串存在
+}`,
+      pts: ["取长度写 s.length()", "查找用 find()，找不到返回 npos", "与 C 字符串 char* 可互转"] },
+    py: { file: "string.py", code:
+`s = "Hello"
+s += " World"            # 拼接（产生新字符串）
+print(len(s))            # 长度是内置函数
+if "World" in s:         # in 判断子串，极简洁
+    print("found")
+print(f"长度是 {len(s)}")  # f-string 格式化`,
+      pts: ["取长度写 len(s)", "子串判断用 in 运算符", "字符串不可变；f-string 格式化很好用"] }
+  },
+  {
+    title: "类与对象", note: "构造函数名字不同：类名 vs __init__，self 是 Python 的显式 this",
+    cpp: { file: "dog.cpp", code:
+`#include <string>
+class Dog {
+public:                  // 访问修饰符
+    std::string name;
+    Dog(std::string n) { name = n; }   // 构造 = 类名
+    std::string bark() { return name + ": Woof"; }
+};
+Dog d("旺财");`,
+      pts: ["构造函数与类同名", "public/private 显式声明访问权限", "成员函数内用 this 指针（常省略）"] },
+    py: { file: "dog.py", code:
+`class Dog:
+    def __init__(self, name):   # 构造 = __init__
+        self.name = name        # self 必须显式写
+
+    def bark(self):
+        return self.name + ": 汪汪"
+
+d = Dog("旺财")                  # 无 new 关键字`,
+      pts: ["构造函数固定叫 __init__", "每个方法第一个参数是 self（实例本身）", "属性靠 self 动态挂载，无访问修饰符（约定 _x 表私有）"] }
+  },
+];
+
+/* ============ 渲染对比 ============ */
+const duoList = document.getElementById("duo-list");
+TOPICS.forEach((t, i) => {
+  const wrap = document.createElement("div");
+  wrap.className = "duo";
+  wrap.innerHTML = `
+    <div class="duo-title"><span class="idx">${String(i+1).padStart(2,"0")}</span>${t.title}<span class="note">${t.note}</span></div>
+    <div class="code-card cpp">
+      <div class="cc-bar"><span class="lang">C++</span><span class="fname">${t.cpp.file}</span><button class="copy">复制</button></div>
+      <pre>${hl(t.cpp.code, "cpp")}</pre>
+      <ul class="pts">${t.cpp.pts.map(p => `<li>${p}</li>`).join("")}</ul>
+    </div>
+    <div class="code-card py">
+      <div class="cc-bar"><span class="lang">Python</span><span class="fname">${t.py.file}</span><button class="copy">复制</button></div>
+      <pre>${hl(t.py.code, "py")}</pre>
+      <ul class="pts">${t.py.pts.map(p => `<li>${p}</li>`).join("")}</ul>
+    </div>`;
+  duoList.appendChild(wrap);
+});
+// 复制按钮
+document.querySelectorAll(".code-card").forEach(card => {
+  card.querySelector(".copy").addEventListener("click", e => {
+    const pre = card.querySelector("pre");
+    navigator.clipboard.writeText(pre.innerText).then(() => {
+      e.target.textContent = "已复制 ✓";
+      setTimeout(() => e.target.textContent = "复制", 1200);
+    });
+  });
+});
+
+/* ============ 测验 ============ */
+const QUIZ = [
+  { code: 'int x = 42;\nstd::cout << x << std::endl;', q: "这段代码属于哪种语言？", opts: ["C++", "Python"], ans: 0,
+    why: "变量声明带类型 int、语句带分号、cout 输出 —— 都是 C++ 的标志性特征。Python 写同样的事只需 x = 42; print(x)。" },
+  { code: 'def greet(name):\n    return "Hi, " + name', q: "这段代码属于哪种语言？", opts: ["C++", "Python"], ans: 1,
+    why: "def 关键字定义函数、冒号 + 缩进划定函数体，是 Python 独有的写法。" },
+  { code: '#include <iostream>', q: "这行代码的作用是什么？", opts: ["导入 Python 标准库", "引入 C++ 头文件，使 std::cin/cout 可用", "定义一个整型变量", "声明函数入口"], ans: 1,
+    why: "#include 是 C++ 预处理指令，把 iostream 头文件的内容复制进来，才能使用 std::cout、std::cin。Python 里对应的是 import。" },
+  { code: 'for i in range(10):', q: "range(10) 生成的序列是？", opts: ["1 到 10", "0 到 9", "0 到 10", "1 到 9"], ans: 1,
+    why: "range(n) 含头不含尾，生成 0~9 共 10 个数。这和 C++ for (int i = 0; i < 10; i++) 的 i 取值完全对应。" },
+  { code: 'lst = [1, "two", 3.0]\nlst.append(True)', q: "哪种语言允许同一个列表混装不同类型？", opts: ["只有 C++ 的 vector", "只有 Python 的 list", "两者都可以", "两者都不行"], ans: 1,
+    why: "C++ 的 vector<T> 元素类型在编译期固定为 T；Python 列表动态类型，可以随意混装。C++ 要混类型得用 variant/元组等手段。" },
+  { code: 'x = 5\nif x > 3\n    print("big")', q: "这行 Python 风格代码有什么问题？", opts: ["没有问题", "if 条件行末少了冒号 :", "必须加大括号", "print 必须写成 printf"], ans: 1,
+    why: "Python 的 if / for / def / while / class 行末必须有冒号，之后缩进的行构成代码块。C++ 则靠花括号 { }，不靠缩进。" },
+  { code: 'int* p = new int(5);\ndelete p;', q: "关于 new / delete，说法正确的是？", opts: ["Python 也用 new 创建对象", "这是 C++ 的手动内存管理，Python 自动回收", "C++ 不需要 delete", "delete 用于删除变量名"], ans: 1,
+    why: "C++ 用 new/delete 手动管理堆内存，忘记 delete 会内存泄漏；Python 有垃圾回收，创建对象直接 Dog(...)，无需 new。" },
+  { code: 'n = input()\nn = n + 1', q: "这段 Python 代码会怎样？", opts: ["正常输出 n+1", "报 TypeError：input() 返回字符串，不能与 int 相加", "自动把 n 转成整数", "编译错误"], ans: 1,
+    why: "input() 永远返回字符串，n + 1 是 str + int 报错。需写 n = int(input())。对比：C++ 的 std::cin >> x 会按变量声明类型自动解析。" },
+  { code: 'class Cat:\n    def __init__(self, name):\n        self.name = name', q: "__init__ 和 self 的作用是？", opts: ["__init__ 是析构函数", "__init__ 是构造函数，self 代表实例本身", "self 是类名", "两者都可以省略"], ans: 1,
+    why: "Python 中 __init__ 相当于 C++ 的构造函数（C++ 直接用类名作构造函数名）；self 等价于 C++ 的 this，但必须显式写在参数列表第一个。" },
+  { code: 's = "abc"\nprint(len(s))', q: "等价的 C++ 写法是？", opts: ['std::cout << size("abc");', 'std::string s = "abc"; std::cout << s.length();', 'std::cout << len("abc");', 'print(s.length());'], ans: 1,
+    why: "C++ 没有内置 len()，取字符串长度是成员函数 s.length()（vector 用 v.size()），需要 cout 输出而非 print。" },
+];
+
+let qi = 0, score = 0, answered = false;
+const shell = document.getElementById("quiz-shell");
+
+function renderQuiz() {
+  if (qi >= QUIZ.length) { renderDone(); return; }
+  const item = QUIZ[qi];
+  answered = false;
+  shell.innerHTML = `
+    <div class="quiz-top">
+      <span class="quiz-progress">第 ${qi+1} / ${QUIZ.length} 题</span>
+      <span class="quiz-score">得分 ${score}</span>
+    </div>
+    <div class="pbar"><i style="width:${(qi/QUIZ.length)*100}%"></i></div>
+    <div class="q-code">${hl(item.code, guessLang(item.code))}</div>
+    <div class="q-question">${item.q}</div>
+    <div class="q-opts">
+      ${item.opts.map((o, i) => `<button class="q-opt" data-i="${i}"><span class="key">${"ABCD"[i]}</span>${o}</button>`).join("")}
+    </div>
+    <div class="q-explain" style="display:none"></div>
+    <div class="q-actions"><button class="btn primary q-next" style="display:none">${qi === QUIZ.length-1 ? "查看成绩" : "下一题 →"}</button></div>`;
+
+  shell.querySelectorAll(".q-opt").forEach(btn => {
+    btn.addEventListener("click", () => {
+      if (answered) return;
+      answered = true;
+      const pick = +btn.dataset.i;
+      const ok = pick === item.ans;
+      if (ok) score++;
+      shell.querySelectorAll(".q-opt").forEach(b => {
+        b.disabled = true;
+        if (+b.dataset.i === item.ans) b.classList.add("correct");
+        else if (+b.dataset.i === pick) b.classList.add("wrong");
+      });
+      shell.querySelector(".quiz-score").textContent = "得分 " + score;
+      const ex = shell.querySelector(".q-explain");
+      ex.style.display = "block";
+      ex.innerHTML = (ok ? "✔ 回答正确！" : "✘ 正确答案是 <b>" + item.opts[item.ans] + "</b>。") + " " + item.why;
+      shell.querySelector(".q-next").style.display = "inline-block";
+      shell.querySelector(".pbar i").style.width = ((qi+1)/QUIZ.length)*100 + "%";
+    });
+  });
+  shell.querySelector(".q-next").addEventListener("click", () => { qi++; renderQuiz(); });
+}
+
+function guessLang(code){
+  return /#include|std::|->|<<|;\s*$/m.test(code) || /\bint\b/.test(code) ? "cpp" : "py";
+}
+
+function renderDone(){
+  const ratio = score / QUIZ.length;
+  const verdict = ratio >= 0.9 ? "语法达人！C++ 和 Python 在你眼里已无秘密。"
+    : ratio >= 0.7 ? "不错！再回看错题对应主题的对照卡片即可巩固。"
+    : ratio >= 0.4 ? "有基础，建议把上方「语法对照」重新过一遍再来一次。"
+    : "刚起步？从头逐个主题对照阅读，会比死记硬背有效得多。";
+  shell.innerHTML = `
+    <div class="quiz-done">
+      <div class="big" style="color:${ratio >= 0.7 ? "var(--good)" : ratio >= 0.4 ? "var(--py)" : "var(--bad)"}">${score} / ${QUIZ.length}</div>
+      <p class="verdict">${verdict}</p>
+      <button class="btn primary" id="restart">重新测验</button>
+      <a class="btn" href="#duel">回看对照</a>
+    </div>`;
+  document.getElementById("restart").addEventListener("click", () => { qi = 0; score = 0; renderQuiz(); });
+}
+renderQuiz();
+</script>
+</body>
+</html>
